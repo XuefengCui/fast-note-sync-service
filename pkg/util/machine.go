@@ -12,6 +12,11 @@ import (
 )
 
 var (
+	isDocker     bool
+	isDockerOnce sync.Once
+)
+
+var (
 	machineID      string
 	machineIDMutex sync.Mutex
 )
@@ -101,4 +106,33 @@ func parseSerialNumber(output string) string {
 		return line
 	}
 	return ""
+}
+
+// IsDocker checks if the current process is running inside a Docker container
+// IsDocker 检查当前进程是否在 Docker 容器中运行
+func IsDocker() bool {
+	isDockerOnce.Do(func() {
+		// Check 1: Check for .dockerenv file
+		if _, err := os.Stat("/.dockerenv"); err == nil {
+			isDocker = true
+			return
+		}
+
+		// Check 2: Check for docker in cgroup
+		if content, err := os.ReadFile("/proc/1/cgroup"); err == nil {
+			if strings.Contains(string(content), "docker") || strings.Contains(string(content), "kubepods") {
+				isDocker = true
+				return
+			}
+		}
+
+		// Check 3: Check for container environment variable
+		if os.Getenv("container") == "docker" || os.Getenv("CONTAINER") == "docker" {
+			isDocker = true
+			return
+		}
+
+		isDocker = false
+	})
+	return isDocker
 }

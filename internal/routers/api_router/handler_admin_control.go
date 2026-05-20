@@ -865,6 +865,24 @@ func (h *AdminControlHandler) Upgrade(c *gin.Context) {
 		return
 	}
 
+	// Check if running in Docker container
+	// 检查是否在 Docker 容器中运行
+	if util.IsDocker() {
+		h.App.Logger().Warn("Upgrade attempted in Docker environment, which is not supported")
+		message := "您正在 Docker 容器中运行，自动升级功能不可用。\n\n" +
+			"请使用以下方式升级：\n" +
+			"1. 拉取最新镜像: docker pull haierkeys/fast-note-sync-service:latest\n" +
+			"2. 停止并删除旧容器\n" +
+			"3. 使用新镜像重新启动容器\n\n" +
+			"You are running in a Docker container, auto-upgrade is not available.\n\n" +
+			"Please upgrade using these steps:\n" +
+			"1. Pull the latest image: docker pull haierkeys/fast-note-sync-service:latest\n" +
+			"2. Stop and remove the old container\n" +
+			"3. Restart with the new image"
+		response.ToResponse(code.Failed.WithDetails(message))
+		return
+	}
+
 	var upgradeReq dto.UpgradeRequest
 	if ok, validErrs := pkgapp.BindAndValid(c, &upgradeReq); !ok {
 		response.ToResponse(code.ErrorInvalidParams.WithDetails(validErrs.Errors()...))
@@ -968,6 +986,19 @@ func (h *AdminControlHandler) Restart(c *gin.Context) {
 
 	if cfg.User.AdminUID != 0 && uid != int64(cfg.User.AdminUID) {
 		response.ToResponse(code.ErrorUserIsNotAdmin)
+		return
+	}
+
+	// Check if running in Docker container
+	// 检查是否在 Docker 容器中运行
+	if util.IsDocker() {
+		message := "您正在 Docker 容器中运行，重启功能有限。\n\n" +
+			"建议使用以下方式重启：\n" +
+			"docker restart fast-note-sync-service\n\n" +
+			"You are running in a Docker container, restart functionality is limited.\n\n" +
+			"Recommended way to restart:\n" +
+			"docker restart fast-note-sync-service"
+		response.ToResponse(code.Success.WithDetails(message))
 		return
 	}
 
